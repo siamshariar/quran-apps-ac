@@ -112,7 +112,7 @@ export async function getStaticProps(context) {
         key: uniqueKey(chapterNo, verseNo),
         translation,
       },
-      revalidate: 60,
+      revalidate: 3600,
     }
   } catch (error) {
     console.error("getStaticProps failed for:", { slug, verseNo, translation }, error)
