@@ -15,8 +15,10 @@ export default function Banner() {
     if (!isReady) return null
 
 const backgroundColor = theme === "light"
-    ? config.bannerBackground
-    : (config.bannerBackgroundDark || "linear-gradient(90deg,#232A3B 0,#2b395d 55%,#8de470 100%)");
+  ? config.bannerBackground
+  : "linear-gradient(90deg, #232A3B 0%, #232A3B 100%)";
+
+
 
     return (
         <>
