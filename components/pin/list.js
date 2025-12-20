@@ -30,6 +30,20 @@ export default function PinList({ controller }) {
       router.push(href, undefined, { 
         shallow: false,
         scroll: false 
+      }).then(() => {
+        // After navigation, scroll to verse and center it
+        setTimeout(() => {
+          const element = document.getElementById(`verse-${verse}`);
+          if (element) {
+            const elementRect = element.getBoundingClientRect();
+            const absoluteElementTop = elementRect.top + window.pageYOffset;
+            const middle = absoluteElementTop - (window.innerHeight / 2) + (elementRect.height / 2);
+            window.scrollTo({
+              top: middle,
+              behavior: 'smooth'
+            });
+          }
+        }, 100);
       });
     }, 100);
   };
