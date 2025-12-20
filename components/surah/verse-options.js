@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext } from "react";
+import { useRouter } from "next/router";
 import { AudioPlayerContext } from "../../contexts/AudioPlayerContext";
 import { PinContext } from "../../contexts/PinContext";
 import { BookmarkContext } from "../../contexts/BookmarkContext";
@@ -39,7 +40,9 @@ export default function VerseOptions({
   footnotes,
   printRef,
   updateBookmarksData,
-  isBookmarkPage
+  isBookmarkPage,
+  selectedTranslations,
+  isMultiTranslation
 }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -189,9 +192,19 @@ export default function VerseOptions({
 
   const checkVerseBookmarked = (arr, chapter, verse) => {
     return arr.some((el) => {
-      return el.chapter == chapter && 
-             el.verse == verse &&
-             el.translation === currentTranslation;
+      // Support both old format (translation) and new format (translations array)
+      const bookmarkTranslations = el.translations || (el.translation ? [el.translation] : []);
+      const matchesChapterVerse = el.chapter == chapter && el.verse == verse;
+      
+      if (!matchesChapterVerse) return false;
+      
+      // For multi-translation pages, check if any bookmark translation matches any selected translation
+      if (isMultiTranslation && selectedTranslations && selectedTranslations.length > 0) {
+        return bookmarkTranslations.some(bt => selectedTranslations.includes(bt));
+      }
+      
+      // For regular pages, check against current translation
+      return bookmarkTranslations.includes(currentTranslation);
     });
   };
 
@@ -205,7 +218,7 @@ export default function VerseOptions({
         setIsBookmarked(false);
       }
     }
-  }, [bookmarks, anchorEl, currentTranslation]);
+  }, [bookmarks, anchorEl, currentTranslation, selectedTranslations, isMultiTranslation]);
 
   const [addBookmarkOpen, setAddBookmarkOpen] = useState(false);
   const [removeBookmarkOpen, setRemoveBookmarkOpen] = useState(false);
@@ -232,26 +245,60 @@ export default function VerseOptions({
   };
 
   // pin options
-  const checkPinnedThisVerse = (arr, chapter, verse) => {
-    return arr.some((el) => el.chapter == chapter && el.verse == verse);
+  const checkPinnedThisVerse = (arr, chapter, verse, translationCode) => {
+    const result = arr.some((el) => {
+      const chapterMatch = el.chapter == chapter;
+      const verseMatch = el.verse == verse;
+      const translationMatch = el.translationCode === translationCode;
+      const allMatch = chapterMatch && verseMatch && translationMatch;
+      
+      return allMatch;
+    });
+    return result;
   };
 
   const { pin, addPin, removePin } = useContext(PinContext);
   const [isPinned, setIsPinned] = useState(false);
+  const [currentTranslationCode, setCurrentTranslationCode] = useState(null);
+  const router = useRouter();
+
+  // Get translation code from URL - update when route changes
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const path = window.location.pathname;
+      const parts = path.split("/");
+      
+      if (parts.length > 1 && parts[1] !== "chapters" && parts[1] !== "" && !parts[1].includes(".")) {
+        setCurrentTranslationCode(parts[1]);
+      } else {
+        setCurrentTranslationCode(null);
+      }
+    }
+  }, [router.asPath]); // Update when route changes
 
   useEffect(() => {
-    checkPinnedThisVerse(pin, chapterNumber, verseNumber)
-      ? setIsPinned(true)
-      : setIsPinned(false);
-  }, [pin, verseNumber]);
+    const pinned = checkPinnedThisVerse(pin, chapterNumber, verseNumber, currentTranslationCode);
+    
+    setIsPinned(pinned);
+  }, [pin, verseNumber, currentTranslationCode, chapterNumber]);
 
   const handleAddPin = () => {
-    addPin(chapterNumber, chapterName, chapterSlug, verseNumber);
+    // Extract translation code from URL if present
+    let translationCode = null;
+    if (typeof window !== "undefined") {
+      const path = window.location.pathname;
+      const parts = path.split("/");
+      // Check if URL has translation code: /[translationCode]/chapters/...
+      if (parts.length > 1 && parts[1] !== "chapters" && parts[1] !== "" && !parts[1].includes(".")) {
+        translationCode = parts[1];
+      }
+    }
+    addPin(chapterNumber, chapterName, chapterSlug, verseNumber, translationCode);
     handleClose();
   };
 
   const handleRemovePin = () => {
-    removePin(chapterNumber, verseNumber);
+    removePin(chapterNumber, verseNumber, currentTranslationCode);
     handleClose();
   };
 
@@ -457,7 +504,7 @@ export default function VerseOptions({
         closer={handleBookmarkClose}
         chapter={chapterNumber}
         verse={verseNumber}
-        translation={translation}
+        translations={isMultiTranslation && selectedTranslations ? selectedTranslations : null}
       />
 
       <RemoveBookmark
@@ -465,7 +512,7 @@ export default function VerseOptions({
         closer={handleBookmarkClose}
         chapter={chapterNumber}
         verse={verseNumber}
-        translation={translation}
+        translations={isMultiTranslation && selectedTranslations ? selectedTranslations : null}
         updateBookmarksData={updateBookmarksData}
         bookmarkKey={bookmarkKey}
         isBookmarkPage={isBookmarkPage}

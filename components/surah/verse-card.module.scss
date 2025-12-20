@@ -93,6 +93,14 @@
   font-family: 'Noto Sans', sans-serif;
 }
 
+.translator_name {
+  font-size: 0.875rem;
+  color: var(--txt12);
+  margin-top: 8px;
+  font-style: italic;
+  opacity: 0.8;
+}
+
 .translation_separator {
   border: none;
   background: none;

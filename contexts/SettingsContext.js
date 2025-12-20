@@ -14,13 +14,11 @@ const SettingsContextProvider = ({ children }) => {
 
   // Initialize settings on first render
   useEffect(() => {
-    console.log("Initializing settings...")
     try {
       const savedSettings = localStorage.getItem("settings")
       const isFirstTimeUser = savedSettings === null
       const newSettings = isFirstTimeUser ? defaultSettings : JSON.parse(savedSettings)
 
-      console.log(`🆕 First time user: ${isFirstTimeUser}`)
 
       if (!newSettings.view) {
         newSettings.view = {
@@ -55,7 +53,6 @@ const SettingsContextProvider = ({ children }) => {
       // For first-time users, always use the first available translation
       if (isFirstTimeUser) {
         const firstTranslation = getFirstAvailableTranslation()
-        console.log(`✨ First time user - setting translation to first available: ${firstTranslation}`)
         newSettings.translation = firstTranslation
         localStorage.setItem("settings", JSON.stringify(newSettings))
       } else {
@@ -70,7 +67,6 @@ const SettingsContextProvider = ({ children }) => {
             const urlSegment = translationMatch[1]
             // Check if it's a valid translation code (contains underscore or hyphen)
             if (urlSegment.includes('_') || urlSegment.includes('-')) {
-              console.log("Detected translation from URL:", urlSegment)
               newSettings.translation = urlSegment
               localStorage.setItem("settings", JSON.stringify(newSettings))
             }
@@ -80,7 +76,6 @@ const SettingsContextProvider = ({ children }) => {
             if (baseRouteMatch) {
               // Base route uses first available translation
               const firstTranslation = getFirstAvailableTranslation()
-              console.log("Base route detected, using first translation:", firstTranslation)
               newSettings.translation = firstTranslation
               localStorage.setItem("settings", JSON.stringify(newSettings))
             } else if (currentPath.startsWith("/vietnamese_rwwad/subjective/")) {
@@ -94,12 +89,10 @@ const SettingsContextProvider = ({ children }) => {
         }
       }
 
-      console.log("Loaded settings:", newSettings)
       initSettings(newSettings)
       setSettings(newSettings)
       setIsReady(true)
     } catch (error) {
-      console.error("Error initializing settings:", error)
       initSettings(defaultSettings)
       setSettings(defaultSettings)
       setIsReady(true)
@@ -118,7 +111,6 @@ const SettingsContextProvider = ({ children }) => {
             newTranslation = "vietnamese_hassan"
           }
           if (newTranslation !== settings.translation) {
-            console.log("Subjective URL changed, updating translation to:", newTranslation)
             const newSettings = { ...settings, translation: newTranslation }
             localStorage.setItem("settings", JSON.stringify(newSettings))
             setSettings(newSettings)
@@ -136,7 +128,6 @@ const SettingsContextProvider = ({ children }) => {
             expectedTranslation = "vietnamese_rwwad"
           }
           if (expectedTranslation !== settings.translation) {
-            console.log("Subjective path changed, updating translation to:", expectedTranslation)
             const newSettings = { ...settings, translation: expectedTranslation }
             localStorage.setItem("settings", JSON.stringify(newSettings))
             setSettings(newSettings)
@@ -187,14 +178,11 @@ const SettingsContextProvider = ({ children }) => {
   }
 
   const changeTranslation = (newTranslation) => {
-    console.log(`🔄 changeTranslation called: ${settings.translation} → ${newTranslation}`)
-    console.log(`📏 Current font sizes: Arabic=${settings.fontSize.arabic}px, Translation=${settings.fontSize.translation}px`)
     
     const newSettings = { ...settings, translation: newTranslation }
     localStorage.setItem("settings", JSON.stringify(newSettings))
     setSettings(newSettings)
     
-    console.log(`📏 After setSettings - New font sizes: Arabic=${newSettings.fontSize.arabic}px, Translation=${newSettings.fontSize.translation}px`)
 
     if (typeof window !== "undefined") {
       const path = window.location.pathname
@@ -224,12 +212,10 @@ const SettingsContextProvider = ({ children }) => {
           if (isNewTranslationFirst) {
             // Going back to first translation - use base route
             const newPath = `/${routeType}/${remainingPath}`
-            console.log(`Switching to first translation: ${path} → ${newPath}`)
             router.push(newPath, newPath, { shallow: true })
           } else {
             // Switching to another non-first translation
             const newPath = `/${newTranslation}/${routeType}/${remainingPath}`
-            console.log(`Switching translations: ${path} → ${newPath}`)
             router.push(newPath, newPath, { shallow: true })
           }
           return
@@ -244,12 +230,10 @@ const SettingsContextProvider = ({ children }) => {
         
         if (isNewTranslationFirst) {
           // Already on base route and switching to first translation - no URL change needed
-          console.log(`Already on base route, staying: ${path}`)
           return
         } else {
           // Switching from base route (first translation) to another translation
           const newPath = `/${newTranslation}/${routeType}/${remainingPath}`
-          console.log(`Switching from first translation: ${path} → ${newPath}`)
           router.push(newPath, newPath, { shallow: true })
           return
         }
@@ -285,11 +269,7 @@ const SettingsContextProvider = ({ children }) => {
   const changeFontSizeArabic = (value) => {
     if (value > 100 || value < 10) return
 
-    const elems = document.querySelectorAll(".text_arabic")
-    for (const elem of elems) {
-      elem.style.fontSize = value + "px"
-    }
-
+    
     const newSettings = {
       ...settings,
       fontSize: {
@@ -299,16 +279,27 @@ const SettingsContextProvider = ({ children }) => {
     }
     saveToLocalStorage(newSettings)
     setSettings(newSettings)
+    
+    // Apply immediately to existing elements
+    requestAnimationFrame(() => {
+      const elems = document.querySelectorAll(".text_arabic")
+      for (const elem of elems) {
+        elem.style.fontSize = value + "px"
+      }
+      
+      // Dispatch custom event for other components to react
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('settingsChanged', { 
+          detail: { fontSizeArabic: value } 
+        }))
+      }
+    })
   }
 
   const changeFontSizeTranslation = (value) => {
     if (value > 60 || value < 6) return
 
-    const elems = document.querySelectorAll(".text_trans")
-    for (const elem of elems) {
-      elem.style.fontSize = value + "px"
-    }
-
+    
     const newSettings = {
       ...settings,
       fontSize: {
@@ -318,14 +309,25 @@ const SettingsContextProvider = ({ children }) => {
     }
     saveToLocalStorage(newSettings)
     setSettings(newSettings)
+    
+    // Apply immediately to existing elements
+    requestAnimationFrame(() => {
+      const elems = document.querySelectorAll(".text_trans")
+      for (const elem of elems) {
+        elem.style.fontSize = value + "px"
+      }
+      
+      // Dispatch custom event for other components to react
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('settingsChanged', { 
+          detail: { fontSizeTranslation: value } 
+        }))
+      }
+    })
   }
 
   const changeFontFamilyArabic = (value) => {
-    const elems = document.querySelectorAll(".text_arabic")
-    for (const elem of elems) {
-      elem.style.fontFamily = value
-    }
-
+    
     const newSettings = {
       ...settings,
       fontFamily: {
@@ -335,14 +337,25 @@ const SettingsContextProvider = ({ children }) => {
     }
     saveToLocalStorage(newSettings)
     setSettings(newSettings)
+    
+    // Apply immediately to existing elements
+    requestAnimationFrame(() => {
+      const elems = document.querySelectorAll(".text_arabic")
+      for (const elem of elems) {
+        elem.style.fontFamily = value
+      }
+      
+      // Dispatch custom event for other components to react
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('settingsChanged', { 
+          detail: { fontFamilyArabic: value } 
+        }))
+      }
+    })
   }
 
   const changeFontFamilyTranslation = (value) => {
-    const elems = document.querySelectorAll(".text_trans")
-    for (const elem of elems) {
-      elem.style.fontFamily = value
-    }
-
+    
     const newSettings = {
       ...settings,
       fontFamily: {
@@ -352,6 +365,21 @@ const SettingsContextProvider = ({ children }) => {
     }
     saveToLocalStorage(newSettings)
     setSettings(newSettings)
+    
+    // Apply immediately to existing elements
+    requestAnimationFrame(() => {
+      const elems = document.querySelectorAll(".text_trans")
+      for (const elem of elems) {
+        elem.style.fontFamily = value
+      }
+      
+      // Dispatch custom event for other components to react
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('settingsChanged', { 
+          detail: { fontFamilyTranslation: value } 
+        }))
+      }
+    })
   }
 
   const changeTheme = (theme) => {

@@ -152,11 +152,30 @@ function BookmarkInner({ chapters }) {
             if (!mountedRef.current) return null
 
             try {
-              const verseData = await fetchVerseWithDeduplication(item.chapter, item.verse, targetTranslation)
+              // Use bookmark's saved translations array if available
+              const bookmarkTranslations = item.translations || (item.translation ? [item.translation] : [targetTranslation]);
+              
+              // Fetch ALL saved translations for this verse
+              const translationData = await Promise.all(
+                bookmarkTranslations.map(translationCode => 
+                  fetchVerseWithDeduplication(item.chapter, item.verse, translationCode)
+                )
+              );
+              
+              // Use the first translation as primary (for display compatibility)
+              const primaryVerseData = translationData[0];
 
-              if (!verseData || !mountedRef.current) {
+              if (!primaryVerseData || !mountedRef.current) {
                 return null
               }
+              
+              // Create translations object with all fetched translations
+              const allTranslationsData = {};
+              bookmarkTranslations.forEach((translationCode, index) => {
+                if (translationData[index]) {
+                  allTranslationsData[translationCode] = translationData[index];
+                }
+              });
 
               return {
                 chapter: {
@@ -165,11 +184,13 @@ function BookmarkInner({ chapters }) {
                   slug: chapters[item.chapter - 1]?.slug || "",
                 },
                 bookmarkKey: key,
-                verseNo: verseData.verseNo,
-                arabic: verseData.arabic,
-                translation: verseData.translation || "",
-                footnote: verseData.footnote || "",
-                mp3Url: verseData.mp3Url,
+                verseNo: primaryVerseData.verseNo,
+                arabic: primaryVerseData.arabic,
+                translation: primaryVerseData.translation || "",
+                footnote: primaryVerseData.footnote || "",
+                mp3Url: primaryVerseData.mp3Url,
+                savedTranslations: bookmarkTranslations,
+                allTranslations: allTranslationsData, // All translations data
               }
             } catch (error) {
               return null

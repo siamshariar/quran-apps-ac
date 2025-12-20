@@ -13,6 +13,7 @@ const PinContextProvider = ({ children }) => {
   useEffect(() => {
     const savedPin = localStorage.getItem("pin");
     const newPin = savedPin === null ? defaultPin : JSON.parse(savedPin);
+    console.log(`📦 Loading pins from localStorage:`, newPin);
     setPin(newPin);
     saveToLocalStorage(newPin);
 
@@ -36,41 +37,67 @@ const PinContextProvider = ({ children }) => {
     return arr.some((el) => el.chapter == chapter);
   };
 
-  // change pin functions
-  const addPin = (chapter, name, slug, verse) => {
-    if (checkPinnedAnyVerseOfThisChapter(pin, chapter)) {
-      let newPin = [{
-        chapter: chapter,
-        name: name,
-        slug: slug,
-        verse: verse
-      }];
-
-      pin.forEach((el) => {
-        if (el.chapter != chapter) newPin.push(el)
-      });
-      saveToLocalStorage(newPin);
-      setPin(newPin);
-    } else {
-      let newPin = pin.slice(); // assign pin to newPin
-      newPin.unshift({
-        chapter: chapter,
-        name: name,
-        slug: slug,
-        verse: verse,
-      });
-      saveToLocalStorage(newPin);
-      setPin(newPin);
+  // Check if exact verse is already pinned (chapter + verse + translationCode)
+  const checkExactPinExists = (arr, chapter, verse, translationCode) => {
+    const exists = arr.some((el) => {
+      const match = el.chapter == chapter && 
+        el.verse == verse && 
+        el.translationCode === translationCode;
+      return match;
+    });
+    console.log(`🔍 checkExactPinExists: chapter=${chapter}, verse=${verse}, translationCode=${translationCode}, exists=${exists}`);
+    if (arr.length > 0) {
+      console.log('Current pins:', arr.map(p => `ch${p.chapter}:v${p.verse}:${p.translationCode || 'none'}`).join(', '));
     }
+    return exists;
   };
 
-  const removePin = (chapter, verse) => {
-    let newPin = [];
-    pin.forEach((el) => {
-      if (!(el.chapter == chapter && el.verse == verse)) {
-        newPin.push(el);
-      }
+  // change pin functions
+  const addPin = (chapter, name, slug, verse, translationCode = null) => {
+    console.log(`📌 addPin called: chapter=${chapter}, verse=${verse}, translationCode=${translationCode}`);
+    
+    // Check if this exact pin already exists
+    if (checkExactPinExists(pin, chapter, verse, translationCode)) {
+      console.log('⚠️ Pin already exists for this verse');
+      return; // Don't add duplicate
+    }
+
+    // Remove any existing pin with same chapter+verse+translation, then add new one
+    let newPin = pin.filter((el) => 
+      !(el.chapter == chapter && el.verse == verse && el.translationCode === translationCode)
+    );
+    
+    // Add the new pin at the beginning
+    newPin.unshift({
+      chapter: chapter,
+      name: name,
+      slug: slug,
+      verse: verse,
+      translationCode: translationCode
     });
+    
+    console.log(`✅ Pin added successfully. Total pins: ${newPin.length}`);
+    saveToLocalStorage(newPin);
+    setPin(newPin);
+  };
+
+  const removePin = (chapter, verse, translationCode = null) => {
+    console.log(`🗑️ removePin called: chapter=${chapter}, verse=${verse}, translationCode=${translationCode}`);
+    console.log('Current pins before removal:', pin.map(p => `ch${p.chapter}:v${p.verse}:${p.translationCode || 'none'}`).join(', '));
+    
+    let newPin = pin.filter((el) => {
+      // Remove pin that matches chapter, verse, and translationCode
+      if (el.chapter == chapter && el.verse == verse) {
+        // If translation codes match (or both are null), remove it
+        if (el.translationCode === translationCode) {
+          console.log(`  ❌ Removing pin: ch${el.chapter}:v${el.verse}:${el.translationCode}`);
+          return false;
+        }
+      }
+      return true;
+    });
+    
+    console.log(`✅ Pin removed. Remaining pins: ${newPin.length}`);
     saveToLocalStorage(newPin);
     setPin(newPin);
   };

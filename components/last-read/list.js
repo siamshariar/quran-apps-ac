@@ -31,16 +31,18 @@ export default function LastReadList({ controller }) {
   const handleClick = (e, slug, verse) => {
     e.preventDefault();
     const englishSlug = formatToEnglishName(slug).replace(/\s+/g, '-').toLowerCase();
+    const href = `/chapters/${englishSlug}#verse-${verse}`;
     
-    // const href =
-    //   verseMode === "scroll"
-    //     ? `/chapters/${slug}#verse-${verse}`
-    //     : verseMode === "slide"
-    //     ? `/chapters/${slug}/verses/${verse}`
-    //     : `/chapters/${slug}#verse-${verse}`;
-
-    router.push(`/chapters/${englishSlug}#verse-${verse}`);
+    // Close sidenav first
     controller(false)(e);
+    
+    // Navigate with proper options
+    setTimeout(() => {
+      router.push(href, undefined, { 
+        shallow: false,
+        scroll: false 
+      });
+    }, 100);
   };
 
   const formatDate = (date) => {

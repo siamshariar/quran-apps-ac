@@ -51,14 +51,6 @@ export default function VerseCard({
   }, [isTargetVisible])
 
   useEffect(() => {
-    console.log("VerseCard Debug:", {
-      chapterNo,
-      verseNo: verse.verseNo,
-      allTranslations,
-      viewSettings: view,
-      hasTransliterationData: !!allTranslations["english_transliteration"],
-    })
-
     const initialDisplayTranslations = { [translation]: verse.translation }
     setDisplayTranslations(initialDisplayTranslations)
     prevTranslations.current = { [translation]: translation }
@@ -70,32 +62,23 @@ export default function VerseCard({
     const transliterationData = allTranslations["english_transliteration"]
     if (transliterationData && transliterationData.translation) {
       transliterationText = transliterationData.translation
-      console.log("Found transliteration from API:", transliterationText)
     }
     // 2. Try from verse object
     else if (verse.transliteration) {
       transliterationText = verse.transliteration
-      console.log("Found transliteration from verse:", transliterationText)
     }
     // 3. Use fallback data for testing
     else {
       transliterationText = getFallbackVerseTransliteration(chapterNo, verse.verseNo)
-      if (transliterationText) {
-        console.log("Using fallback transliteration:", transliterationText)
-      }
     }
 
     if (transliterationText) {
       setDisplayTransliteration(transliterationText)
       prevTransliteration.current = transliterationText
     }
-
-    console.log("Final transliteration text:", transliterationText)
-  }, [verse, allTranslations, translation, chapterNo])
+  }, [verse.verseNo, verse.translation, translation, chapterNo])
 
   useEffect(() => {
-    const updatedDisplayTranslations = { ...displayTranslations }
-
     // Handle transliteration updates
     const transliterationData = allTranslations["english_transliteration"]
     if (transliterationData && transliterationData.translation) {
@@ -147,14 +130,6 @@ export default function VerseCard({
   const shouldShowFootnote =
     translation === "vietnamese_hassan" && view.tafseer && verse.footnote && verse.footnote !== ""
 
-  useEffect(() => {
-    if (isTargetVisible) {
-      addLastRead(chapterNo, chapterName, chapterSlug, verse.verseNo)
-      changeActiveVerse(verse.verseNo)
-      console.log("visible verse-" + verse.verseNo)
-    }
-  }, [isTargetVisible])
-
   const getTranslatorName = (translationCode) =>
     ({
       vietnamese_hassan: "Hasan Abdul-Karim",
@@ -172,14 +147,6 @@ export default function VerseCard({
 
   // Check if we should show transliteration
   const shouldShowTransliteration = view.arabic && view.transliteration && displayTransliteration
-
-  console.log("Transliteration Display Check:", {
-    viewArabic: view.arabic,
-    viewTransliteration: view.transliteration,
-    hasDisplayTransliteration: !!displayTransliteration,
-    shouldShow: shouldShowTransliteration,
-    displayTransliteration,
-  })
 
   return (
     <div
@@ -232,6 +199,7 @@ export default function VerseCard({
               allTranslations[translationCode]?.translation ||
               (translationCode === translation ? verse.translation : "")
             if (!translationText) return null
+            const shouldShowTranslatorName = activeTranslations.length > 1;
             return (
               <div key={translationCode} className={styles.translation_block}>
                 {idx > 0 && <hr className={styles.translation_separator} />}
@@ -240,7 +208,10 @@ export default function VerseCard({
                   className={styles.verse_translation}
                   style={{ transition: "opacity 0.15s ease" }}
                 >
-                  <div className={styles.verse_text}>{displayTranslations[translationCode] || translationText}</div>
+                  <div className={`${styles.verse_text} text_trans`}>{displayTranslations[translationCode] || translationText}</div>
+                  {shouldShowTranslatorName && (
+                    <div className={styles.translator_name}>— {getTranslatorName(translationCode)}</div>
+                  )}
                 </div>
               </div>
             )

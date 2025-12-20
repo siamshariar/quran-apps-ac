@@ -54,6 +54,7 @@ export default function ChapterContent({
     fontSizeTranslation,
     fontFamilyArabic,
     fontFamilyTranslation,
+    view,
   } = useContext(SettingsContext)
   const { setPlaylist, setChapterMp3Url, playing, play, pause, audioType } = useContext(AudioPlayerContext)
   
@@ -79,27 +80,24 @@ export default function ChapterContent({
   
   const lastScrolledVerseRef = useRef(null)
   
-  // Calculate shouldShowLoading before useEffects
-  // Safety check: if we have verses, don't show loading
-  // Show loading ONLY if loading prop is true AND we have no data
-  const shouldShowLoading = loading && (!currentVerses || currentVerses.length === 0)
+  // Simple loading logic - if loading prop is true, show skeleton
+  // This is the ONLY correct way to handle loading state
+  const shouldShowLoading = loading
   
-  // Emergency fallback - if we have verses but shouldShowLoading is true, force it to false
-  const finalShouldShowLoading = shouldShowLoading && (!verses || verses.length === 0)
+  // Use currentVerses for display (it's already computed correctly)
+  const displayVerses = currentVerses
 
   // Apply font styles when verses or settings change
   useEffect(() => {
     if (typeof window === 'undefined') return
     
-    console.log(`🔍 Font Style Effect Triggered: Arabic=${fontSizeArabic}px, Translation=${fontSizeTranslation}px`)
     
-    // Wait a bit for DOM to update after verses change
+    // Function to apply font styles to all text elements
     const applyFontStyles = () => {
       const elemsArabic = document.querySelectorAll('.text_arabic')
       const elemsTrans = document.querySelectorAll('.text_trans')
 
       if (elemsArabic.length === 0 && elemsTrans.length === 0) {
-        console.log('⏳ No text elements found yet, will retry...')
         return
       }
 
@@ -121,48 +119,81 @@ export default function ChapterContent({
         }
       })
 
-      console.log(`✅ Applied font styles to ${elemsArabic.length} Arabic + ${elemsTrans.length} Translation elements: Arabic=${fontSizeArabic}px, Translation=${fontSizeTranslation}px`)
     }
 
-    // Apply multiple times with increasing delays to ensure all DOM updates are caught
+    // Apply immediately and with delays to catch all renders
     applyFontStyles()
     const timeout1 = setTimeout(applyFontStyles, 100)
     const timeout2 = setTimeout(applyFontStyles, 300)
     const timeout3 = setTimeout(applyFontStyles, 500)
 
+    // Watch for DOM changes and reapply styles to new elements
+    const observer = new MutationObserver((mutations) => {
+      let shouldReapply = false
+      mutations.forEach((mutation) => {
+        if (mutation.addedNodes.length > 0) {
+          mutation.addedNodes.forEach((node) => {
+            if (node.nodeType === 1) { // Element node
+              if (node.classList?.contains('text_arabic') || 
+                  node.classList?.contains('text_trans') ||
+                  node.querySelector?.('.text_arabic, .text_trans')) {
+                shouldReapply = true
+              }
+            }
+          })
+        }
+      })
+      if (shouldReapply) {
+        applyFontStyles()
+      }
+    })
+
+    // Observe the main content area
+    const contentElement = document.querySelector('.viewport') || document.body
+    observer.observe(contentElement, {
+      childList: true,
+      subtree: true
+    })
+
     return () => {
       clearTimeout(timeout1)
       clearTimeout(timeout2)
       clearTimeout(timeout3)
+      observer.disconnect()
     }
-  }, [currentVerses, fontSizeArabic, fontSizeTranslation, fontFamilyArabic, fontFamilyTranslation])
+  }, [displayVerses, fontSizeArabic, fontSizeTranslation, fontFamilyArabic, fontFamilyTranslation])
 
-  // Debug logging
+  // Listen for global settings changes
   useEffect(() => {
-    console.log("=== CHAPTER CONTENT DEBUG ===")
-    console.log("Translation from context:", translation)
-    console.log("Available translations in allTranslations:", allTranslations ? Object.keys(allTranslations) : 'NONE')
-    console.log("Verses prop:", verses ? `${verses.length} verses` : 'NO VERSES')
-    console.log("Current verses (computed):", currentVerses ? `${currentVerses.length} verses` : 'NO CURRENT VERSES')
-    console.log("Loading prop:", loading)
-    console.log("Should show loading:", shouldShowLoading)
-    console.log("Final should show loading:", finalShouldShowLoading)
+    if (typeof window === 'undefined') return
     
-    // Critical check
-    if (!currentVerses || currentVerses.length === 0) {
-      console.error("⚠️ CRITICAL: No verses to display!")
-      console.error("Translation:", translation)
-      console.error("AllTranslations keys:", allTranslations ? Object.keys(allTranslations) : 'null')
-      console.error("Verses prop:", verses ? `${verses.length} items` : 'null')
+    const handleSettingsChanged = (event) => {
+      // Force re-apply of styles when settings change
+      requestAnimationFrame(() => {
+        const elemsArabic = document.querySelectorAll('.text_arabic')
+        const elemsTrans = document.querySelectorAll('.text_trans')
+        
+        elemsArabic.forEach((elem) => {
+          if (fontSizeArabic) elem.style.fontSize = fontSizeArabic + 'px'
+          if (fontFamilyArabic) elem.style.fontFamily = fontFamilyArabic
+        })
+        
+        elemsTrans.forEach((elem) => {
+          if (fontSizeTranslation) elem.style.fontSize = fontSizeTranslation + 'px'
+          if (fontFamilyTranslation) elem.style.fontFamily = fontFamilyTranslation
+        })
+        
+      })
     }
-    console.log("============================")
-  }, [translation, allTranslations, verses, currentVerses, loading, shouldShowLoading, finalShouldShowLoading])
+    
+    window.addEventListener('settingsChanged', handleSettingsChanged)
+    return () => window.removeEventListener('settingsChanged', handleSettingsChanged)
+  }, [fontSizeArabic, fontSizeTranslation, fontFamilyArabic, fontFamilyTranslation])
 
   useEffect(() => {
     const checkScreenSize = () => {
       const mobile = window.innerWidth < 1024
       setIsMobile(mobile)
-      console.log("Screen size check:", { width: window.innerWidth, isMobile: mobile })
     }
     checkScreenSize()
     window.addEventListener("resize", checkScreenSize)
@@ -176,7 +207,7 @@ export default function ChapterContent({
     lastScrolledVerseRef.current = verseNumber
     virtuosoRef.current.scrollToIndex({
       index: verseIndex,
-      align: "start",
+      align: "center",
       behavior: behavior === "smooth" ? "smooth" : "auto",
     })
     setTimeout(
@@ -185,7 +216,7 @@ export default function ChapterContent({
         if (verseElement) {
           verseElement.scrollIntoView({
             behavior: behavior,
-            block: "start",
+            block: "center",
             inline: "nearest",
           })
         }
@@ -288,7 +319,7 @@ export default function ChapterContent({
   useEffect(() => {
     if (contentType === "chapter" && chapters[chapterNo - 2]) {
       setPrev({
-        link: buildChapterUrl(chapters[chapterNo - 2].slug, translation),
+        link: buildChapterUrl(translation, chapters[chapterNo - 2].slug),
         name: chapters[chapterNo - 2].name,
       })
     } else if (contentType === "verse" && Number(verses[0]?.verseNo) > 1) {
@@ -308,7 +339,7 @@ export default function ChapterContent({
     }
     if (contentType === "chapter" && chapters[chapterNo]) {
       setNext({
-        link: buildChapterUrl(chapters[chapterNo].slug, translation),
+        link: buildChapterUrl(translation, chapters[chapterNo].slug),
         name: chapters[chapterNo].name,
       })
     } else if (contentType === "verse" && Number(verses[0]?.verseNo) < chapters[chapterNo - 1]?.totalVerse) {
@@ -352,7 +383,7 @@ export default function ChapterContent({
   const [didMount, setDidMount] = useState(false)
 
   useEffect(() => {
-    const filtered = currentVerses?.map((verse) => verse.mp3Url) || []
+    const filtered = displayVerses?.map((verse) => verse.mp3Url) || []
     setPlaylist(filtered)
     setChapterMp3Url(chapterMp3Url)
     if (contentType === "verse") {
@@ -466,7 +497,6 @@ export default function ChapterContent({
         )
       }, 10)
     } else {
-      console.log("Dispatching openSidenavSettings event for desktop")
       document.dispatchEvent(
         new CustomEvent("openSidenavSettings", {
           detail: {
@@ -500,13 +530,12 @@ export default function ChapterContent({
 
   const renderVerse = useCallback(
     (index) => {
-      const verse = currentVerses[index]
+      const verse = displayVerses[index]
       const verseTranslations = {}
 
       // Always include transliteration data if available
       if (allTranslations && allTranslations["english_transliteration"]) {
         verseTranslations["english_transliteration"] = allTranslations["english_transliteration"][index]
-        console.log(`Passing transliteration for verse ${index + 1}:`, verseTranslations["english_transliteration"])
       }
 
       if (activeTranslationsList && activeTranslationsList.length > 0) {
@@ -528,40 +557,22 @@ export default function ChapterContent({
           ayaArabic={verse.arabic}
           printRef={printRef.current}
           isVirtualized={true}
-          isLastVerse={index === currentVerses.length - 1}
+          isLastVerse={index === displayVerses.length - 1}
           translation={translation}
           allTranslations={verseTranslations}
           activeTranslations={activeTranslationsList}
         />
       )
     },
-    [chapterName, chapterNo, chapterSlug, currentVerses, translation, activeTranslationsList, allTranslations],
+    [chapterName, chapterNo, chapterSlug, displayVerses, translation, activeTranslationsList, allTranslations],
   )
 
   const availableTranslations = allTranslations ? Object.keys(allTranslations) : []
-  
-  console.log("🔍 Render check:", { 
-    loadingProp: loading, 
-    hasCurrentVerses: !!currentVerses, 
-    currentVersesLength: currentVerses?.length,
-    shouldShowLoading,
-    finalShouldShowLoading,
-    translation,
-    allTranslationsKeys: allTranslations ? Object.keys(allTranslations) : []
-  })
-  
-  if (shouldShowLoading !== finalShouldShowLoading) {
-    console.warn("⚠️ Loading state override:", {
-      shouldShowLoading,
-      finalShouldShowLoading,
-      reason: "Have verses prop but loading was true"
-    })
-  }
 
   return (
     <div className={styles.chapter}>
       <div className={styles.chapter_tab} ref={printRef}>
-        {finalShouldShowLoading ? (
+        {shouldShowLoading ? (
           <>
             <Skeleton style={{ marginBottom: "24px" }} count={1} height={49} width={`100%`} className="skeleton" />
             <Skeleton count={7} height={150} width={`100%`} className="skeleton" />
@@ -592,7 +603,7 @@ export default function ChapterContent({
               <Virtuoso
                 ref={virtuosoRef}
                 useWindowScroll
-                totalCount={currentVerses?.length || 0}
+                totalCount={displayVerses?.length || 0}
                 itemContent={renderVerse}
                 overscan={1000}
                 increaseViewportBy={{ top: 500, bottom: 500 }}
@@ -611,13 +622,13 @@ export default function ChapterContent({
           </>
         )}
       </div>
-      {!finalShouldShowLoading && (
+      {!shouldShowLoading && (
         <MemoizedPagination
           prev={prev}
           next={next}
           contentType={contentType}
           chapterSlug={chapterSlug}
-          verseNo={currentVerses?.[0]?.verseNo}
+          verseNo={displayVerses?.[0]?.verseNo}
           translation={translation}
         />
       )}

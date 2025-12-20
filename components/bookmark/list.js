@@ -12,8 +12,17 @@ export default function BookmarkList({ controller }) {
 
   const handleClick = (e, href) => {
     e.preventDefault();
+    
+    // Close sidenav first
     controller(false)(e);
-    router.push(href);
+    
+    // Use client-side navigation with proper options
+    setTimeout(() => {
+      router.push(href, undefined, { 
+        shallow: false,
+        scroll: false 
+      });
+    }, 100);
   };
 
   const [deleteBookmarkOpen, setDeleteBookmarkOpen] = useState(false);

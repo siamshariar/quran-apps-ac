@@ -141,7 +141,6 @@ export default function MultiTranslationChapterPage({
         setLastUpdateTime(Date.now())
         if (Object.keys(newAllTranslations).length < translations.length) {
           const failedTranslations = translations.filter((t) => !newAllTranslations[t])
-          console.warn("Some translations failed to load:", failedTranslations)
           setFetchError(`Some translations could not be loaded: ${failedTranslations.join(", ")}`)
         }
       } else {
@@ -160,16 +159,20 @@ export default function MultiTranslationChapterPage({
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setIsModalOpen, setLoading, setFetchError, setAllTranslations, setVerses, setLastUpdateTime])
 
   useEffect(() => {
     if (selectedTranslations.length > 0 && currentChapter) {
-      setPrevSelectedTranslations(selectedTranslations)
-      fetchVerses(currentChapter, selectedTranslations)
+      // Only fetch if translations or chapter actually changed
+      const translationsChanged = JSON.stringify(selectedTranslations) !== JSON.stringify(prevSelectedTranslations)
+      if (translationsChanged) {
+        setPrevSelectedTranslations(selectedTranslations)
+        fetchVerses(currentChapter, selectedTranslations)
+      }
     } else {
       setIsModalOpen(true)
     }
-  }, [currentChapter, selectedTranslations, fetchVerses])
+  }, [currentChapter, selectedTranslations])
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash && virtuosoRef.current && !loading) {
@@ -383,6 +386,8 @@ export default function MultiTranslationChapterPage({
             ayaArabic={verse.arabic}
             translation={verse.translation}
             footnotes={verse.footnote}
+            selectedTranslations={selectedTranslations}
+            isMultiTranslation={true}
           />
           {view.arabic && verse.arabic && (
             <div className={styles.verseArabic}>
@@ -719,13 +724,13 @@ export async function getStaticPaths() {
     }))
     return {
       paths,
-      fallback: false,
+      fallback: 'blocking',
     }
   } catch (error) {
     console.error("Error in getStaticPaths:", error)
     return {
       paths: [],
-      fallback: false,
+      fallback: 'blocking',
     }
   }
 }

@@ -192,12 +192,19 @@ const FontSize = () => {
     useContext(SettingsContext)
 
   const handleFontSizeArabic = (size) => {
+    console.log(`🎯 FontSize component calling changeFontSizeArabic(${size})`)
     changeFontSizeArabic(size)
   }
 
   const handleFontSizeTranslation = (size) => {
+    console.log(`🎯 FontSize component calling changeFontSizeTranslation(${size})`)
     changeFontSizeTranslation(size)
   }
+  
+  // Debug: Log current values
+  useEffect(() => {
+    console.log(`📊 FontSize component - Arabic: ${fontSizeArabic}px, Translation: ${fontSizeTranslation}px`)
+  }, [fontSizeArabic, fontSizeTranslation])
 
   return (
     <div className={`${styles.block} ${styles.font_size}`}>
@@ -245,12 +252,19 @@ const FontFamily = () => {
   }
 
   const handleFontFamilyArabic = (event) => {
+    console.log(`🎯 FontFamily component calling changeFontFamilyArabic(${event.target.value})`)
     changeFontFamilyArabic(event.target.value)
   }
 
   const handleFontFamilyTranslation = (event) => {
+    console.log(`🎯 FontFamily component calling changeFontFamilyTranslation(${event.target.value})`)
     changeFontFamilyTranslation(event.target.value)
   }
+  
+  // Debug: Log current values
+  useEffect(() => {
+    console.log(`📊 FontFamily component - Arabic: ${fontFamilyArabic}, Translation: ${fontFamilyTranslation}`)
+  }, [fontFamilyArabic, fontFamilyTranslation])
 
   return (
     <div className={`${styles.block} ${styles.font_family}`}>

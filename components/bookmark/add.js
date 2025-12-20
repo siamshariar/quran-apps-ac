@@ -8,9 +8,12 @@ import CloseIcon from "../icons/Close";
 import styles from "./modal.module.scss";
 import { t } from "../../lib/config";
 
-export default function AddBookmark({ open, closer, chapter, verse }) {
+export default function AddBookmark({ open, closer, chapter, verse, translations }) {
   const { bookmarks, changeBookmarks } = useContext(BookmarkContext);
-  const { translation } = useContext(SettingsContext);
+  const { translation: contextTranslation } = useContext(SettingsContext);
+  
+  // Use provided translations array or fall back to single context translation
+  const translationsToSave = translations && translations.length > 0 ? translations : [contextTranslation];
 
   const [folderKey, setFolderKey] = useState("favorites");
   const [newFolderKey, setNewFolderKey] = useState("");
@@ -55,7 +58,7 @@ export default function AddBookmark({ open, closer, chapter, verse }) {
       } else {
         newBookmarks[newFolderKey] = {
           name: newFolderName,
-          entry: [{ chapter: chapter, verse: verse, translation: translation }],
+          entry: [{ chapter: chapter, verse: verse, translations: translationsToSave }],
         };
 
         changeBookmarks(newBookmarks);
@@ -65,7 +68,7 @@ export default function AddBookmark({ open, closer, chapter, verse }) {
     } else {
       if (bookmarks.hasOwnProperty(folderKey)) {
         let entry = bookmarks[folderKey].entry;
-        entry.push({ chapter: chapter, verse: verse, translation: translation });
+        entry.push({ chapter: chapter, verse: verse, translations: translationsToSave });
         newBookmarks[folderKey] = {
           name: bookmarks[folderKey].name,
           entry: entry,

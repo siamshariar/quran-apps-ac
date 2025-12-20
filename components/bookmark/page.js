@@ -14,8 +14,36 @@ const getTranslatorName = (translationCode) => {
   const translationMap = {
     vietnamese_hassan: "Hasan Abdul-Karim",
     vietnamese_rwwad: "Ruwwad Translation Center",
+    english_abdel_haleem: "M.A.S. Abdel Haleem",
+    english_mustafa_khattab: "Dr. Mustafa Khattab",
+    english_usmani: "T. Usmani",
+    english_maududi: "A. Maududi",
+    english_pickthall: "M. Pickthall",
+    english_yusuf_ali: "A. Yusuf Ali",
+    english_saheeh: "Saheeh International",
+    english_hilali_khan: "Al-Hilali & Khan",
   };
   return translationMap[translationCode] || translationCode;
+};
+
+const getTranslationsSummary = (data) => {
+  if (!data || data.length === 0) return "";
+  
+  // Collect all unique translations from bookmarks
+  const allSavedTranslations = new Set();
+  data.forEach(verse => {
+    if (verse.savedTranslations && verse.savedTranslations.length > 0) {
+      verse.savedTranslations.forEach(t => allSavedTranslations.add(t));
+    }
+  });
+  
+  const translations = Array.from(allSavedTranslations);
+  if (translations.length === 0) return "";
+  if (translations.length === 1) return getTranslatorName(translations[0]);
+  if (translations.length === 2) {
+    return `${getTranslatorName(translations[0])} and ${getTranslatorName(translations[1])}`;
+  }
+  return `${getTranslatorName(translations[0])} and ${translations.length - 1} others`;
 };
 
 export default function BookmarkContent({
@@ -102,34 +130,42 @@ export default function BookmarkContent({
     });
   }, [router, translation]);
 
-  const renderVerseCard = (verse, index) => (
-    <Link
-      href={`/chapters/${verse.chapter.slug}/verses/${verse.verseNo}`}
-      passHref
-      legacyBehavior
-    >
-      <div onClick={(e) => handleVerseClick(verse.chapter.slug, verse.verseNo, e)}>
-        <VerseCard
-          key={`${verse.chapter.chapterNo}-${verse.verseNo}-${translation}-${index}`}
-          chapterName={verse.chapter.name}
-          index={index}
-          chapterNo={verse.chapter.chapterNo}
-          chapterSlug={verse.chapter.slug}
-          verse={{
-            verseNo: verse.verseNo,
-            arabic: verse.arabic,
-            translation: verse.translation,
-            footnote: translation === "vietnamese_hassan" ? verse.footnote : undefined,
-            mp3Url: verse.mp3Url,
-          }}
-          ayaArabic={verse.arabic}
-          updateBookmarksData={updateBookmarksData}
-          isBookmarkPage={isBookmarkPage}
-          translation={translation}
-        />
-      </div>
-    </Link>
-  );
+  const renderVerseCard = (verse, index) => {
+    // Get all saved translations for this verse
+    const savedTranslations = verse.savedTranslations || [translation];
+    const allTranslationsData = verse.allTranslations || {};
+    
+    return (
+      <Link
+        href={`/chapters/${verse.chapter.slug}/verses/${verse.verseNo}`}
+        passHref
+        legacyBehavior
+      >
+        <div onClick={(e) => handleVerseClick(verse.chapter.slug, verse.verseNo, e)}>
+          <VerseCard
+            key={`${verse.chapter.chapterNo}-${verse.verseNo}-${savedTranslations.join('-')}-${index}`}
+            chapterName={verse.chapter.name}
+            index={index}
+            chapterNo={verse.chapter.chapterNo}
+            chapterSlug={verse.chapter.slug}
+            verse={{
+              verseNo: verse.verseNo,
+              arabic: verse.arabic,
+              translation: verse.translation,
+              footnote: savedTranslations.includes('vietnamese_hassan') ? verse.footnote : undefined,
+              mp3Url: verse.mp3Url,
+            }}
+            ayaArabic={verse.arabic}
+            updateBookmarksData={updateBookmarksData}
+            isBookmarkPage={isBookmarkPage}
+            translation={savedTranslations[0] || translation}
+            allTranslations={allTranslationsData}
+            activeTranslations={savedTranslations}
+          />
+        </div>
+      </Link>
+    );
+  };
 
   return (
     <div className={styles.content}>
@@ -145,7 +181,7 @@ export default function BookmarkContent({
             <div className={styles.translation_info}>
               <p>{t('Translation by')}</p>
               <p>
-                {getTranslatorName(translation)}{" "}
+                {getTranslationsSummary(displayedData) || getTranslatorName(translation)}{" "}
                 <span
                   className={styles.change_link}
                   onClick={openSettings}

@@ -1,5 +1,6 @@
 import { server, config } from "../../lib/config"
 import Head from 'next/head'
+import Script from 'next/script'
 import {useContext} from "react";
 import {SettingsContext} from "../../contexts/SettingsContext";
 
@@ -9,6 +10,7 @@ export default function Meta(props) {
         ? "#ffffff"
         : "#232a3b"
     return (
+        <>
         <Head>
             <meta charSet="utf-8" />
             {/*<meta*/}
@@ -170,7 +172,6 @@ export default function Meta(props) {
             <link href={`${server}/img/favicon/${config.localizationCode}/favicon.png`} rel="shortcut icon" type="image/x-icon" />
 
             <link rel="manifest" href={`${server}/app/${config.localizationCode}/manifest/manifest.webmanifest`} />
-            <script async src="https://cdn.jsdelivr.net/npm/pwacompat" crossOrigin="anonymous"></script>
 
             {/*Manifest.json*/}
             <link href={`${server}/app/${config.localizationCode}/manifest/manifest.json`} rel="manifest" />
@@ -179,5 +180,7 @@ export default function Meta(props) {
             {/* <title>{props.title != "" ? props.title + " | " : ""} {"Kinh Quran | Quran in Vietnamese | Quran.vn"}</title> */}
             <title>{`${props?.title || config.metaTitle || ""} | ${config.metaDescription || ''}`}</title>
         </Head>
+        <Script src="https://cdn.jsdelivr.net/npm/pwacompat" strategy="afterInteractive" crossOrigin="anonymous" />
+    </>
     )
 }

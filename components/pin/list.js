@@ -11,19 +11,27 @@ export default function PinList({ controller }) {
   const { verseMode } = useContext(SettingsContext);
   const router = useRouter();
 
-  const handleClick = (e, slug, verse) => {
+  const handleClick = (e, slug, verse, translationCode) => {
     e.preventDefault();
 
-    // const href =
-    //   verseMode === "scroll"
-    //     ? `/chapters/${slug}#verse-${verse}`
-    //     : verseMode === "slide"
-    //     ? `/chapters/${slug}/verses/${verse}`
-    //     : `/chapters/${slug}#verse-${verse}`;
-    const href = `/chapters/${slug}#verse-${verse}`;
+    // Build URL with translation code if available
+    let href;
+    if (translationCode) {
+      href = `/${translationCode}/chapters/${slug}#verse-${verse}`;
+    } else {
+      href = `/chapters/${slug}#verse-${verse}`;
+    }
 
+    // Close sidenav first
     controller(false)(e);
-    router.push(href);
+    
+    // Navigate with proper options
+    setTimeout(() => {
+      router.push(href, undefined, { 
+        shallow: false,
+        scroll: false 
+      });
+    }, 100);
   };
 
   return (
@@ -32,10 +40,10 @@ export default function PinList({ controller }) {
         {pin &&
           pin.length > 0 &&
           pin.map((item) => (
-            <div key={item.chapter} className={styles.item}>
+            <div key={`${item.chapter}-${item.verse}-${item.translationCode || 'default'}`} className={styles.item}>
               <div
                 className={styles.link}
-                onClick={(e) => handleClick(e, item.slug, item.verse)}
+                onClick={(e) => handleClick(e, item.slug, item.verse, item.translationCode)}
               >
                 <div className={styles.left}>
                   <span className={styles.icon}>

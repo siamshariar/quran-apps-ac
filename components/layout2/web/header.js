@@ -144,7 +144,6 @@ useEffect(() => {
   }
 
   const handleTitleChange = useCallback((newTitle) => {
-    console.log("Title changing to:", newTitle)
     setModalTitle(newTitle)
   }, [])
 
@@ -256,7 +255,7 @@ useEffect(() => {
                   )}
 
                   {hasSidenav ? (
-                    <MenuItem onClick={(e) => handleSidenav(e, 1)}>
+                    <MenuItem onClick={(e) => handleSidenav(e, 2)}>
                       <a className={styles.link}>
                         <span className={styles.icon}>
                           <BookmarkBorderIcon />
@@ -276,7 +275,7 @@ useEffect(() => {
                   )}
 
                   {hasSidenav ? (
-                    <MenuItem onClick={(e) => handleSidenav(e, 2)}>
+                    <MenuItem onClick={(e) => handleSidenav(e, 3)}>
                       <a className={styles.link}>
                         <span className={styles.icon}>
                           <PinOutlineIcon />
@@ -294,7 +293,7 @@ useEffect(() => {
                   )}
 
                   {hasSidenav ? (
-                    <MenuItem onClick={(e) => handleSidenav(e, 3)}>
+                    <MenuItem onClick={(e) => handleSidenav(e, 1)}>
                       <a className={styles.link}>
                         <span className={styles.icon}>
                           <AutoStoriesIcon />

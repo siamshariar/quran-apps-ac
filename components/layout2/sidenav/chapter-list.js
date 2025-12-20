@@ -1,6 +1,6 @@
 import { useState, useRef, useContext } from 'react'
+import { useRouter } from 'next/router'
 import { SettingsContext } from '../../../contexts/SettingsContext'
-import Link from 'next/link'
 import Scrollbar from '../../core/scrollbar'
 import CloseIcon from '../../icons/Close'
 import SearchIcon from '../../icons/Search'
@@ -8,6 +8,7 @@ import styles from './chapter-list.module.scss'
 import { t, buildChapterUrl } from '../../../lib/config'
 
 export default function ChapterList({ chapterList, open, controller, chapter }) {
+  const router = useRouter()
   const { verseMode, translation } = useContext(SettingsContext)
 
   const [chapters, setChapters] = useState(chapterList || [])
@@ -82,25 +83,40 @@ export default function ChapterList({ chapterList, open, controller, chapter }) 
                 </div>
 
                 <div className={styles.lists}>
-                {chapters.map(chapter =>
-                    <Link
-                        key={chapter.chapterNo}
-                        // href={verseMode === "scroll" ? `/chapters/${chapter.slug}` : verseMode === "slide" ? `/chapters/${chapter.slug}/verses/1` : `/chapters/${chapter.slug}`}
-                        href={getChapterLink(chapter.slug)}
-                    legacyBehavior>
-                        <a
+                {chapters.map(chapterItem => {
+                    const chapterUrl = getChapterLink(chapterItem.slug)
+                    
+                    const handleChapterClick = (e) => {
+                        e.preventDefault()
+                        
+                        // Close sidenav first
+                        controller(false)(e)
+                        
+                        // Navigate with client-side routing
+                        setTimeout(() => {
+                            router.push(chapterUrl, undefined, {
+                                shallow: false,
+                                scroll: true
+                            })
+                        }, 100)
+                    }
+                    
+                    return (
+                        <div
+                            key={chapterItem.chapterNo}
                             className={styles.list}
-                            onClick={controller(false)}
+                            onClick={handleChapterClick}
+                            style={{ cursor: 'pointer' }}
                         >
-                            <span className={styles.number}>{chapter.chapterNo}</span>
+                            <span className={styles.number}>{chapterItem.chapterNo}</span>
 
                             <div className={styles.name}>
-                                <span>{chapter.name}</span>
-                                <span>{chapter.meaning}</span>
+                                <span>{chapterItem.name}</span>
+                                <span>{chapterItem.meaning}</span>
                             </div>
-                        </a>
-                    </Link>
-                )}
+                        </div>
+                    )
+                })}
                 </div>
             </div>
         </Scrollbar>

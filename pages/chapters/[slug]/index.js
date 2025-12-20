@@ -3,7 +3,7 @@ import { getChaptersInfo, getChapterDetails, getChapterTransliteration } from ".
 import Layout from "../../../components/layouts/layout-chapter"
 import Meta from "../../../components/core/meta"
 import ChapterContent from "../../../components/layout2/surah/content"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useRouter } from "next/router"
 
 export default function Chapter({
@@ -25,27 +25,108 @@ export default function Chapter({
   const [allTranslations, setAllTranslations] = useState(initialAllTranslations)
   const [translationCode, setTranslationCode] = useState(initialTranslationCode)
   const [availableTranslations, setAvailableTranslations] = useState(initialAvailableTranslations)
-  const [loading, setLoading] = useState(initialLoading)
+  const [loading, setLoading] = useState(true) // Always start with loading for skeleton
   const [currentSlug, setCurrentSlug] = useState(chapterSlug)
   const [currentChapterNo, setCurrentChapterNo] = useState(chapterNo)
   const [currentChapterName, setCurrentChapterName] = useState(chapterName)
   const [isInitialLoad, setIsInitialLoad] = useState(true)
+  const [navigationCount, setNavigationCount] = useState(0)
+  const [routerReady, setRouterReady] = useState(false)
 
-  // Detect when URL slug changes (navigating to different chapter)
+  // Ref for timeout cleanup
+  const loadingTimeoutRef = useRef(null)
+  const dataLoadingTimeoutRef = useRef(null)
+  const initialLoadingTimeoutRef = useRef(null)
+
+  // Track router ready state
   useEffect(() => {
-    if (router.query.slug && router.query.slug !== currentSlug) {
-      console.log(`🔄 Base route: Chapter changed from ${currentSlug} to ${router.query.slug}`)
-      
-      // Find the new chapter info
-      const newChapter = chapters.find(ch => ch.slug === router.query.slug)
-      if (newChapter) {
-        setCurrentSlug(router.query.slug)
-        setCurrentChapterNo(newChapter.id || newChapter.chapterNo)
-        setCurrentChapterName(newChapter.name)
-        setIsInitialLoad(false)
+    if (router.isReady) {
+      setRouterReady(true)
+    }
+  }, [router.isReady, router.asPath, router.pathname])
+
+  // Listen to route change events
+  useEffect(() => {
+    const handleRouteChangeStart = (url) => {
+      setLoading(true)
+    }
+
+    const handleRouteChangeComplete = (url) => {
+      // Route change complete
+    }
+
+    const handleRouteChangeError = (err, url) => {
+      setLoading(false)
+    }
+
+    router.events.on('routeChangeStart', handleRouteChangeStart)
+    router.events.on('routeChangeComplete', handleRouteChangeComplete)
+    router.events.on('routeChangeError', handleRouteChangeError)
+
+    return () => {
+      router.events.off('routeChangeStart', handleRouteChangeStart)
+      router.events.off('routeChangeComplete', handleRouteChangeComplete)
+      router.events.off('routeChangeError', handleRouteChangeError)
+    }
+  }, [router])
+
+  // Detect when URL changes (using router.asPath for immediate detection)
+  useEffect(() => {
+    // Clear any existing timeout
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current)
+      loadingTimeoutRef.current = null
+    }
+
+    const pathMatch = router.asPath.match(/\/chapters\/([^#?\/]+)/)
+    const slugFromPath = pathMatch ? pathMatch[1] : null
+    const hash = router.asPath.includes('#') ? router.asPath.split('#')[1] : null
+    
+    if (!slugFromPath) {
+      return
+    }
+    
+    // Find the new chapter info
+    const newChapter = chapters.find(ch => ch.slug === slugFromPath)
+    if (!newChapter) {
+      return
+    }
+    
+    // Only clear data if chapter actually changed
+    if (slugFromPath !== currentSlug) {
+      setLoading(true)
+      setVerses([])
+      setAllTranslations({})
+      setCurrentSlug(slugFromPath)
+      setCurrentChapterNo(newChapter.id || newChapter.chapterNo)
+      setCurrentChapterName(newChapter.name)
+      setIsInitialLoad(false)
+      setNavigationCount(prev => prev + 1)
+    } else {
+      // Same chapter, just hash change - show brief loading
+      setLoading(true)
+      setNavigationCount(prev => prev + 1)
+      loadingTimeoutRef.current = setTimeout(() => {
+        setLoading(false)
+        loadingTimeoutRef.current = null
+      }, 200)
+    }
+  }, [router.asPath, chapters]) // Trigger on ANY asPath change
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current)
+      }
+      if (dataLoadingTimeoutRef.current) {
+        clearTimeout(dataLoadingTimeoutRef.current)
+      }
+      if (initialLoadingTimeoutRef.current) {
+        clearTimeout(initialLoadingTimeoutRef.current)
       }
     }
-  }, [router.query.slug, currentSlug, chapters])
+  }, [])
 
   // Fetch data when chapter changes
   useEffect(() => {
@@ -59,7 +140,12 @@ export default function Chapter({
     if (!currentChapterNo) return
 
     const fetchChapterData = async () => {
-      console.log(`🔄 Base route: Fetching chapter ${currentChapterNo} (${currentSlug}) with translation: ${translationCode}`)
+      // Clear any existing data loading timeout
+      if (dataLoadingTimeoutRef.current) {
+        clearTimeout(dataLoadingTimeoutRef.current)
+        dataLoadingTimeoutRef.current = null
+      }
+
       setLoading(true)
 
       try {
@@ -72,29 +158,43 @@ export default function Chapter({
           // Update allTranslations - no need to fetch additional translations
           // Just update the current translation
           const newAllTranslations = {
-            ...allTranslations,
             [translationCode]: chapterDetails.verses,
           }
 
           setAllTranslations(newAllTranslations)
           
-          console.log(`✅ Base route: Updated chapter ${currentChapterNo} with translation ${translationCode}`)
+          // Small delay to ensure DOM is ready before removing loading
+          dataLoadingTimeoutRef.current = setTimeout(() => {
+            setLoading(false)
+            dataLoadingTimeoutRef.current = null
+          }, 100)
         } else {
-          console.error(`No data returned for chapter ${currentChapterNo}`)
+          setLoading(false)
         }
       } catch (error) {
-        console.error('Error fetching chapter data:', error)
-      } finally {
         setLoading(false)
       }
     }
 
     fetchChapterData()
-  }, [currentChapterNo]) // Only re-fetch when chapter changes (NOT translation, as that redirects)
+  }, [currentChapterNo, currentSlug]) // Re-fetch when chapter changes
+
+  // Handle initial data from getStaticProps
+  useEffect(() => {
+    if (initialVerses && initialVerses.length > 0 && loading) {
+      setVerses(initialVerses)
+      setAllTranslations(initialAllTranslations || {})
+      initialLoadingTimeoutRef.current = setTimeout(() => {
+        setLoading(false)
+        initialLoadingTimeoutRef.current = null
+      }, 100)
+    }
+  }, []) // Run once on mount
 
   // Check if we should redirect to a translation-specific URL
   useEffect(() => {
     if (typeof window === 'undefined') return
+    if (!router.isReady) return
     
     try {
       const savedSettings = localStorage.getItem('settings')
@@ -102,35 +202,26 @@ export default function Chapter({
         const settings = JSON.parse(savedSettings)
         const savedTranslation = settings.translation
         
-        // If saved translation is different from first translation, redirect
-        if (savedTranslation && !isFirstTranslation(savedTranslation)) {
+        // If saved translation is different from first translation AND we're not already on that URL
+        if (savedTranslation && !isFirstTranslation(savedTranslation) && savedTranslation !== translationCode) {
           const newUrl = buildChapterUrl(savedTranslation, chapterSlug)
-          console.log(`Base route: Redirecting to saved translation URL: ${newUrl}`)
-          router.replace(newUrl)
+          // Only redirect if we're not already on this URL
+          if (router.asPath !== newUrl) {
+            router.replace(newUrl)
+          }
         }
       }
     } catch (error) {
       console.error('Error checking saved translation:', error)
     }
-  }, [chapterSlug, router])
+  }, [chapterSlug, translationCode])
 
   // Handle router loading state
   if (router.isFallback) {
     return <div>Loading...</div>
   }
 
-  // Debug: Log the props
-  useEffect(() => {
-    console.log('=== BASE ROUTE COMPONENT DEBUG ===')
-    console.log('Chapter No:', chapterNo)
-    console.log('Chapter Name:', chapterName)
-    console.log('Translation Code:', translationCode)
-    console.log('Verses:', verses ? `${verses.length} verses` : 'NO VERSES')
-    console.log('All Translations:', allTranslations ? Object.keys(allTranslations) : 'NO TRANSLATIONS')
-    console.log('Chapters:', chapters ? `${chapters.length} chapters` : 'NO CHAPTERS')
-    console.log('Loading:', loading)
-    console.log('================================')
-  }, [chapterNo, verses, allTranslations, chapters])
+
 
   // Listen for translation changes from settings
   useEffect(() => {
@@ -140,8 +231,6 @@ export default function Chapter({
       if (newTranslation === translationCode) {
         return // Already showing this translation
       }
-
-      console.log(`Base route: Translation changed from ${translationCode} to ${newTranslation}`)
       
       setLoading(true)
       setTranslationCode(newTranslation)
@@ -239,18 +328,19 @@ Chapter No: ${chapterNo}`}
   return (
     <>
       <Meta
-        title={`${t("Chapter")} ${chapterName} | ${config?.metaTitle}`}
-        description={`Chapter ${chapterName}. ${config?.metaDescription}`}
-        url={`${server}/chapters/${chapterSlug}`}
+        title={`${t("Chapter")} ${currentChapterName} | ${config?.metaTitle}`}
+        description={`Chapter ${currentChapterName}. ${config?.metaDescription}`}
+        url={`${server}/chapters/${currentSlug}`}
         image={`${server}/img/logo/${config?.localizationCode}/s_logo.png`}
         type="website"
       />
       <ChapterContent
+        key={`${currentSlug}-${router.asPath}`}
         contentType={mode}
         contentTitle={contentTitle}
-        chapterNo={chapterNo}
-        chapterName={chapterName}
-        chapterSlug={chapterSlug}
+        chapterNo={currentChapterNo}
+        chapterName={currentChapterName}
+        chapterSlug={currentSlug}
         chapterMp3Url={chapterMp3Url}
         verses={verses}
         allTranslations={allTranslations}
@@ -338,7 +428,7 @@ export async function getStaticProps(context) {
         translationCode,
         availableTranslations,
       },
-      revalidate: 86400,
+      revalidate: 3600,
     }
   } catch (error) {
     console.error("Error in getStaticProps:", error)

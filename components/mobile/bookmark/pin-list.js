@@ -16,16 +16,13 @@ export default function PinList() {
         {pin &&
           pin.length > 0 &&
           pin.map((item) => (
-            <div key={item.chapter} className={styles.item}>
+            <div key={`${item.chapter}-${item.verse}-${item.translationCode || 'default'}`} className={styles.item}>
               <Link
-                // href={
-                //   verseMode === "scroll"
-                //     ? `/chapters/${item.slug}#verse-${item.verse}`
-                //     : verseMode === "slide"
-                //     ? `/chapters/${item.slug}/verses/${item.verse}`
-                //     : `/chapters/${item.slug}#verse-${item.verse}`
-                // }
-                href={`/chapters/${item.slug}#verse-${item.verse}`}
+                href={
+                  item.translationCode
+                    ? `/${item.translationCode}/chapters/${item.slug}#verse-${item.verse}`
+                    : `/chapters/${item.slug}#verse-${item.verse}`
+                }
               legacyBehavior>
                 <a className={styles.link}>
                   <span className={styles.left}>
