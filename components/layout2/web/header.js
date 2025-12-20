@@ -184,7 +184,7 @@ useEffect(() => {
                     <Image
                       src={`/img/logo/${config?.localizationCode}/logo_full_white.png`}
                       alt=""
-                      width={182}
+                      width={122}
                       height={26}
                       loading="eager"
                       objectFit="contain"
@@ -199,7 +199,7 @@ useEffect(() => {
                     <Image
                       src={`/img/logo/${config?.localizationCode}/logo_full_white.png`}
                       alt=""
-                      width={182}
+                      width={122}
                       height={26}
                       loading="eager"
                       objectFit="contain"
