@@ -79,14 +79,18 @@ export default function MultiTranslationChapterPage({
       const newChapterNo = Number.parseInt(slug.split("-")[0])
       if (!isNaN(newChapterNo) && newChapterNo >= 1 && newChapterNo <= chapters.length) {
         const chapterInfo = chapters[newChapterNo - 1]
-        if (chapterInfo) {
+        if (chapterInfo && newChapterNo !== currentChapter) {
+          setLoading(true)
+          setFetchError(null)
+          setVerses([])
+          setAllTranslations({})
           setCurrentChapter(newChapterNo)
           setCurrentChapterName(chapterInfo.name || `Chapter ${newChapterNo}`)
           setCurrentChapterSlug(chapterInfo.slug || `${newChapterNo}-chapter-${newChapterNo}`)
         }
       }
     }
-  }, [router.query.slug, chapters])
+  }, [router.query.slug, chapters, currentChapter])
 
   useEffect(() => {
     updateChapterFromRoute()
@@ -115,6 +119,9 @@ export default function MultiTranslationChapterPage({
     }
     setLoading(true)
     setFetchError(null)
+    setVerses([]) // Clear old verses immediately to show skeleton
+    setAllTranslations({}) // Clear old translations
+    
     try {
       const translationsData = await getMultipleTranslations(chapterNumber, translations)
       const successfulTranslations = Object.keys(translationsData)
@@ -161,18 +168,20 @@ export default function MultiTranslationChapterPage({
     }
   }, [setIsModalOpen, setLoading, setFetchError, setAllTranslations, setVerses, setLastUpdateTime])
 
+  // Initial data fetch on mount and when chapter/translations change
   useEffect(() => {
-    if (selectedTranslations.length > 0 && currentChapter) {
-      // Only fetch if translations or chapter actually changed
+    if (currentChapter && selectedTranslations.length > 0) {
+      // Check if translations changed
       const translationsChanged = JSON.stringify(selectedTranslations) !== JSON.stringify(prevSelectedTranslations)
-      if (translationsChanged) {
+      
+      if (translationsChanged || verses.length === 0) {
         setPrevSelectedTranslations(selectedTranslations)
         fetchVerses(currentChapter, selectedTranslations)
       }
-    } else {
+    } else if (currentChapter && selectedTranslations.length === 0) {
       setIsModalOpen(true)
     }
-  }, [currentChapter, selectedTranslations])
+  }, [currentChapter, selectedTranslations, fetchVerses, verses.length, prevSelectedTranslations])
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash && virtuosoRef.current && !loading) {
@@ -261,14 +270,24 @@ export default function MultiTranslationChapterPage({
       const targetChapter = chapters[newChapter - 1]
       const targetSlug = targetChapter?.slug || `${newChapter}-chapter-${newChapter}`
       const targetName = targetChapter?.name || `Chapter ${newChapter}`
+      
+      // Set loading state immediately to show skeleton
+      setLoading(true)
+      setFetchError(null)
+      
       setCurrentChapter(newChapter)
       setCurrentChapterName(targetName)
       setCurrentChapterSlug(targetSlug)
       setIsChapterListOpen(false)
-      setFetchError(null)
+      
+      // Fetch new chapter data
+      if (selectedTranslations.length > 0) {
+        fetchVerses(newChapter, selectedTranslations)
+      }
+      
       router.push(`/multi-translation/chapters/${targetSlug}`, undefined, { shallow: true })
     },
-    [currentChapter, chapters, router],
+    [currentChapter, chapters, router, selectedTranslations, fetchVerses],
   )
 
   const handleOpenModal = useCallback(() => {
@@ -375,6 +394,34 @@ export default function MultiTranslationChapterPage({
       const verse = verses[index]
       if (!verse) return null
       const verseNumber = verse.verseNo || index + 1
+      
+      // Get only available translations (ones that have data)
+      const availableTranslations = selectedTranslations.filter((translationCode) => {
+        const translationVerse = allTranslations[translationCode]?.[index]
+        return translationVerse?.translation && translationVerse.translation.trim() !== ""
+      })
+      
+      // Build combined translation text for copy/share
+      const combinedTranslation = availableTranslations
+        .map((translationCode) => {
+          const translationVerse = allTranslations[translationCode]?.[index]
+          const translationText = translationVerse?.translation || ""
+          return `${getTranslatorName(translationCode)}:\n${translationText}`
+        })
+        .join("\n\n")
+      
+      // Build combined footnotes
+      const combinedFootnotes = availableTranslations
+        .map((translationCode) => {
+          const translationVerse = allTranslations[translationCode]?.[index]
+          const footnote = translationVerse?.footnote || ""
+          if (!footnote) return null
+          const footnoteText = Array.isArray(footnote) ? footnote.join("\n") : footnote
+          return `${getTranslatorName(translationCode)} - Footnotes:\n${footnoteText}`
+        })
+        .filter(Boolean)
+        .join("\n\n")
+      
       return (
         <div key={`verse-${verseNumber}`} id={`verse-${verseNumber}`} className={styles.verseWrapper}>
           <VerseOptions
@@ -384,10 +431,11 @@ export default function MultiTranslationChapterPage({
             chapterName={currentChapterName}
             chapterSlug={currentChapterSlug}
             ayaArabic={verse.arabic}
-            translation={verse.translation}
-            footnotes={verse.footnote}
-            selectedTranslations={selectedTranslations}
+            translation={combinedTranslation || verse.translation}
+            footnotes={combinedFootnotes}
+            selectedTranslations={availableTranslations}
             isMultiTranslation={true}
+            printRef={printRef}
           />
           {view.arabic && verse.arabic && (
             <div className={styles.verseArabic}>
@@ -635,25 +683,39 @@ export default function MultiTranslationChapterPage({
                     </div>
                     <Scrollbar className={styles.chapterListScrollArea}>
                       <div className={styles.chapterListGrid}>
-                        {filteredChapters.map((chapter) => (
-                          <div
-                            key={chapter.chapterNo}
-                            className={`${styles.chapterListItem} ${
-                              currentChapter === chapter.chapterNo ? styles.active : ""
-                            }`}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleChapterChange(chapter.chapterNo)
-                              handleCloseChapterList()
-                            }}
-                          >
-                            <span className={styles.chapterListItemNumber}>{chapter.chapterNo}</span>
-                            <div className={styles.chapterListItemName}>
-                              <span>{chapter.name}</span>
-                              <span>{chapter.meaning}</span>
+                        {!chapters || chapters.length === 0 ? (
+                          <>
+                            {Array.from({ length: 12 }).map((_, index) => (
+                              <div key={index} className={styles.chapterListItemSkeleton}>
+                                <Skeleton width={40} height={40} circle={false} className="skeleton" />
+                                <div className={styles.chapterListItemNameSkeleton}>
+                                  <Skeleton width="80%" height={16} className="skeleton" />
+                                  <Skeleton width="60%" height={14} className="skeleton" />
+                                </div>
+                              </div>
+                            ))}
+                          </>
+                        ) : (
+                          filteredChapters.map((chapter) => (
+                            <div
+                              key={chapter.chapterNo}
+                              className={`${styles.chapterListItem} ${
+                                currentChapter === chapter.chapterNo ? styles.active : ""
+                              }`}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleChapterChange(chapter.chapterNo)
+                                handleCloseChapterList()
+                              }}
+                            >
+                              <span className={styles.chapterListItemNumber}>{chapter.chapterNo}</span>
+                              <div className={styles.chapterListItemName}>
+                                <span>{chapter.name}</span>
+                                <span>{chapter.meaning}</span>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))
+                        )}
                       </div>
                     </Scrollbar>
                   </div>

@@ -5,7 +5,7 @@ import { Checkbox } from "@mui/material"
 import SearchIcon from "../icons/Search"
 import CloseIcon from "../icons/Close"
 import FormControlLabel from "@mui/material/FormControlLabel"
-import { t, translationData } from "../../lib/config"
+import { t, translationData, showMultiTranslation, config, getAvailableTranslations } from "../../lib/config"
 import styles from "./multi-translation-modal.module.scss"
 
 export default function MultiTranslationSelectionModal({ isOpen, onClose, mode = "multi", onTranslationsChange }) {
@@ -34,7 +34,24 @@ export default function MultiTranslationSelectionModal({ isOpen, onClose, mode =
   useEffect(() => {
     // Sync local selections when modal is opened or selection changed from outside
     if (isOpen) {
-      setFilteredTranslations(translationData)
+      // Set filtered translations based on showMultiTranslation setting
+      if (showMultiTranslation) {
+        // Show all country/language grouped translations with clean names
+        setFilteredTranslations(translationData)
+      } else {
+        // Show only translations available for current localization
+        const availableTranslations = getAvailableTranslations()
+        const languageName = config.language || "Translations"
+        
+        // Group available translations under the language name
+        const localizedTranslations = {
+          [languageName]: availableTranslations.map(trans => ({
+            code: trans.code,
+            name: trans.name
+          }))
+        }
+        setFilteredTranslations(localizedTranslations)
+      }
       setSearchOpen(false)
       setIsClosing(false)
       setLocalSelections(selectedTranslations)
@@ -78,16 +95,38 @@ export default function MultiTranslationSelectionModal({ isOpen, onClose, mode =
     }, 3000)
   }
 
+  // Helper function to extract country name without emoji
+  const extractCountryName = (text) => {
+    // Remove emoji flags using regex (flags are in range U+1F1E6 to U+1F1FF)
+    return text.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim()
+  }
+
   const filterTranslations = (search) => {
     if (!search.trim()) {
-      setFilteredTranslations(translationData)
+      // Reset to initial state based on showMultiTranslation
+      if (showMultiTranslation) {
+        setFilteredTranslations(translationData)
+      } else {
+        const availableTranslations = getAvailableTranslations()
+        const languageName = config.language || "Translations"
+        const localizedTranslations = {
+          [languageName]: availableTranslations.map(trans => ({
+            code: trans.code,
+            name: trans.name
+          }))
+        }
+        setFilteredTranslations(localizedTranslations)
+      }
       return
     }
-    const filtered = Object.entries(translationData).reduce((acc, [language, translations]) => {
+    
+    const filtered = Object.entries(filteredTranslations).reduce((acc, [language, translations]) => {
+      // Use clean language name or original based on showMultiTranslation setting
+      const displayLanguage = showMultiTranslation ? extractCountryName(language) : language
       const filteredTrans = translations.filter(
         (t) =>
           t.name.toLowerCase().includes(search.toLowerCase()) ||
-         language.toLowerCase().includes(search.toLowerCase()),
+          displayLanguage.toLowerCase().includes(search.toLowerCase()),
       )
       if (filteredTrans.length > 0) {
         acc[language] = filteredTrans
@@ -104,7 +143,20 @@ export default function MultiTranslationSelectionModal({ isOpen, onClose, mode =
     if (open) {
       searchInputRef.current?.focus()
     } else {
-      setFilteredTranslations(translationData)
+      // Reset translations based on showMultiTranslation
+      if (showMultiTranslation) {
+        setFilteredTranslations(translationData)
+      } else {
+        const availableTranslations = getAvailableTranslations()
+        const languageName = config.language || "Translations"
+        const localizedTranslations = {
+          [languageName]: availableTranslations.map(trans => ({
+            code: trans.code,
+            name: trans.name
+          }))
+        }
+        setFilteredTranslations(localizedTranslations)
+      }
       if (searchInputRef.current) {
         searchInputRef.current.value = ""
       }
@@ -151,7 +203,20 @@ export default function MultiTranslationSelectionModal({ isOpen, onClose, mode =
   const handleClose = () => {
     setIsClosing(true)
     setTimeout(() => {
-      setFilteredTranslations(translationData)
+      // Reset translations based on showMultiTranslation
+      if (showMultiTranslation) {
+        setFilteredTranslations(translationData)
+      } else {
+        const availableTranslations = getAvailableTranslations()
+        const languageName = config.language || "Translations"
+        const localizedTranslations = {
+          [languageName]: availableTranslations.map(trans => ({
+            code: trans.code,
+            name: trans.name
+          }))
+        }
+        setFilteredTranslations(localizedTranslations)
+      }
       setSearchOpen(false)
       setIsClosing(false)
       if (searchInputRef.current) {
@@ -232,39 +297,44 @@ export default function MultiTranslationSelectionModal({ isOpen, onClose, mode =
           {/* Content */}
           <div className={styles.content} ref={contentRef}>
             <div className={styles.languageList}>
-              {Object.entries(filteredTranslations).map(([language, translations]) => (
-                <div key={language} className={styles.languageSection}>
-                  <div className={styles.languageHeader}>
-                    <span className={styles.languageName}>{language}</span>
+              {Object.entries(filteredTranslations).map(([language, translations]) => {
+                // Display language name based on showMultiTranslation setting
+                const displayLanguageName = showMultiTranslation ? extractCountryName(language) : language
+                return (
+                  <div key={language} className={styles.languageSection}>
+                    <div className={styles.languageHeader}>
+                      <span className={styles.languageName}>{displayLanguageName}</span>
+                      <span className={styles.translationCount}>({translations.length})</span>
+                    </div>
+                    <div className={styles.translationList}>
+                      {translations.map((trans) => {
+                        const isSelected = localSelections.includes(trans.code)
+                        return (
+                          <div key={trans.code} className={styles.translationItem}>
+                            <FormControlLabel
+                              control={
+                                <Checkbox
+                                  checked={isSelected}
+                                  onChange={() => handleTranslationToggle(trans.code)}
+                                  className={styles.checkbox}
+                                  name={mode === "single" ? "translation-selection" : "multi-translation-selection"}
+                                />
+                              }
+                              label={
+                                <div className={styles.translationInfo}>
+                                  <span className={styles.translationName}>{trans.name}</span>
+                                  {/* <span className={styles.translationDescription}>{trans.description}</span> */}
+                                </div>
+                              }
+                              className={styles.formControlLabel}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
-                  <div className={styles.translationList}>
-                    {translations.map((trans) => {
-                      const isSelected = localSelections.includes(trans.code)
-                      return (
-                        <div key={trans.code} className={styles.translationItem}>
-                          <FormControlLabel
-                            control={
-                              <Checkbox
-                                checked={isSelected}
-                                onChange={() => handleTranslationToggle(trans.code)}
-                                className={styles.checkbox}
-                                name={mode === "single" ? "translation-selection" : "multi-translation-selection"}
-                              />
-                            }
-                            label={
-                              <div className={styles.translationInfo}>
-                                <span className={styles.translationName}>{trans.name}</span>
-                                {/* <span className={styles.translationDescription}>{trans.description}</span> */}
-                              </div>
-                            }
-                            className={styles.formControlLabel}
-                          />
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </div>

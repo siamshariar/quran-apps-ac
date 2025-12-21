@@ -79,6 +79,7 @@ export default function ChapterContent({
   const translationPrefix = isFirstTranslation(translation) ? "" : `/${translation}`
   
   const lastScrolledVerseRef = useRef(null)
+  const router = useRouter()
   
   // Simple loading logic - if loading prop is true, show skeleton
   // This is the ONLY correct way to handle loading state
@@ -86,6 +87,57 @@ export default function ChapterContent({
   
   // Use currentVerses for display (it's already computed correctly)
   const displayVerses = currentVerses
+
+  // Listen for translation changes and navigate to correct URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const handleTranslationChange = (event) => {
+      const newTranslation = event.detail.translation
+      
+      // Skip if we're already on the correct translation
+      if (newTranslation === translation) return
+      
+      // Build the correct URL based on current route
+      const path = window.location.pathname
+      const hash = window.location.hash
+      
+      // Check if currently on a translation-specific route
+      const translationRouteMatch = path.match(/^\/([^\/]+)\/(chapters|subjective)\/(.+)$/)
+      const baseRouteMatch = path.match(/^\/(chapters|subjective)\/(.+)$/)
+      
+      let newPath = ''
+      
+      if (translationRouteMatch) {
+        const [, , routeType, remainingPath] = translationRouteMatch
+        // Currently on translation-specific route
+        if (isFirstTranslation(newTranslation)) {
+          // Go to base route
+          newPath = `/${routeType}/${remainingPath}${hash}`
+        } else {
+          // Go to different translation route
+          newPath = `/${newTranslation}/${routeType}/${remainingPath}${hash}`
+        }
+      } else if (baseRouteMatch) {
+        const [, routeType, remainingPath] = baseRouteMatch
+        // Currently on base route
+        if (isFirstTranslation(newTranslation)) {
+          // Stay on base route (no change needed)
+          return
+        } else {
+          // Go to translation-specific route
+          newPath = `/${newTranslation}/${routeType}/${remainingPath}${hash}`
+        }
+      }
+      
+      if (newPath) {
+        router.push(newPath, newPath, { shallow: false })
+      }
+    }
+
+    window.addEventListener('translationChanged', handleTranslationChange)
+    return () => window.removeEventListener('translationChanged', handleTranslationChange)
+  }, [translation, router])
 
   // Apply font styles when verses or settings change
   useEffect(() => {
@@ -374,7 +426,6 @@ export default function ChapterContent({
   }
 
   // prev next on key press or left right drag
-  const router = useRouter()
   const [isKeyPressUp, setIsKeyPressUp] = useState(false)
   const [keyPressType, setKeyPressType] = useState(null)
   const [touchStart, setTouchStart] = useState(0)

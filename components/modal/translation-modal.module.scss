@@ -167,18 +167,34 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--bdr14);
-  margin-bottom: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, var(--bg22) 0%, var(--background-secondary) 100%);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  border: 1px solid var(--bdr14);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .languageName {
   font-family: "Montserrat", sans-serif;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
+  color: var(--txt11);
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.translationCount {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  font-size: 12px;
   color: var(--txt12);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  background-color: var(--bg11);
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--bdr14);
 }
 
 .translationList {

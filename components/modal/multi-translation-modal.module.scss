@@ -324,8 +324,25 @@
   color: var(--txt12);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   @media screen and (max-width: 1023px) {
     font-size: 16px;
+  }
+}
+
+.translationCount {
+  font-family: "Montserrat", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt12);
+  background: var(--bg22);
+  padding: 2px 8px;
+  border-radius: 12px;
+  @media screen and (max-width: 1023px) {
+    font-size: 14px;
+    padding: 4px 10px;
   }
 }
 

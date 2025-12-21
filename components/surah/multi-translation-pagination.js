@@ -13,7 +13,7 @@ export default function Pagination({ prev, next, contentType, chapterSlug, verse
             {contentType && contentType === "chapter" && (
                 <div className={styles.prev}>
                     {prev !== null && (
-                        <Link href={prev.link} legacyBehavior>
+                        <Link href={prev.link} scroll={false} legacyBehavior>
                             <a className={styles.link}>
                                 <span className={styles.icon}><NavigateBefore /></span>
                                 <span className={styles.text}>{prev.name}</span>
@@ -45,7 +45,7 @@ export default function Pagination({ prev, next, contentType, chapterSlug, verse
             {contentType && contentType === "chapter" && (
                 <div className={styles.next}>
                     {next !== null && (
-                        <Link href={next.link} legacyBehavior>
+                        <Link href={next.link} scroll={false} legacyBehavior>
                             <a className={styles.link}>
                                 <span className={styles.text}>{next.name}</span>
                                 <span className={styles.icon}><NavigateNext /></span>

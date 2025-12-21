@@ -124,11 +124,40 @@ export default function BookmarkContent({
 
   const handleVerseClick = useCallback((chapterSlug, verseNo, e) => {
     e.preventDefault();
-    router.push({
-      pathname: `/chapters/${chapterSlug}/verses/${verseNo}`,
-      query: { translation },
+    
+    const href = `/chapters/${chapterSlug}#verse-${verseNo}`;
+    
+    router.push(href, undefined, {
+      shallow: false,
+      scroll: false
+    }).then(() => {
+      // After navigation, wait for DOM to be ready then scroll to verse and center it
+      const scrollToVerse = () => {
+        const element = document.getElementById(`verse-${verseNo}`);
+        if (element) {
+          // Calculate the position to center the verse
+          const elementRect = element.getBoundingClientRect();
+          const absoluteElementTop = elementRect.top + window.pageYOffset;
+          const viewportHeight = window.innerHeight;
+          const elementHeight = elementRect.height;
+          
+          // Center the element: scroll to element top minus half viewport height plus half element height
+          const targetScrollTop = absoluteElementTop - (viewportHeight / 2) + (elementHeight / 2);
+          
+          window.scrollTo({
+            top: Math.max(0, targetScrollTop), // Ensure we don't scroll to negative position
+            behavior: 'smooth'
+          });
+        } else {
+          // If element not found, try again after a short delay
+          setTimeout(scrollToVerse, 100);
+        }
+      };
+      
+      // Initial delay for DOM rendering
+      setTimeout(scrollToVerse, 400);
     });
-  }, [router, translation]);
+  }, [router]);
 
   const renderVerseCard = (verse, index) => {
     // Get all saved translations for this verse

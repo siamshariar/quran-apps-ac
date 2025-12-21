@@ -1,6 +1,6 @@
 import { useState, useContext } from 'react'
+import { useRouter } from 'next/router'
 import { SettingsContext } from '../../contexts/SettingsContext'
-import Link from 'next/link'
 import Drawer from '@mui/material/Drawer'
 import Select from '@mui/material/Select'
 import Button from '@mui/material/Button'
@@ -11,7 +11,8 @@ import styles from './go-to-verse.module.scss'
 import css from './style.module.scss'
 
 export default function GoToVerse({ open, controller, chapters }) {
-  const { verseMode } = useContext(SettingsContext)
+  const { verseMode, translation } = useContext(SettingsContext)
+  const router = useRouter()
 
     const [chapterNumber, setChapterNumber] = useState(1)
     const [numberOfVerses, setNumberOfVerses] = useState(7)
@@ -25,6 +26,65 @@ export default function GoToVerse({ open, controller, chapters }) {
 
     const handleVerseChange = event => {
         setVerseNumber(event.target.value)
+    }
+
+    const handleGoToVerse = (e) => {
+        e.preventDefault()
+        
+        const chapterSlug = chapters[chapterNumber - 1].slug
+        
+        // Build URL with translation if it's not the default
+        let href
+        if (translation && typeof window !== 'undefined') {
+            const path = window.location.pathname
+            const hasTranslationInUrl = path.split('/').length > 2 && !path.startsWith('/chapters/')
+            
+            if (hasTranslationInUrl) {
+                // Currently on a translation-specific URL, maintain it
+                const currentTranslation = path.split('/')[1]
+                href = `/${currentTranslation}/chapters/${chapterSlug}#verse-${verseNumber}`
+            } else {
+                href = `/chapters/${chapterSlug}#verse-${verseNumber}`
+            }
+        } else {
+            href = `/chapters/${chapterSlug}#verse-${verseNumber}`
+        }
+        
+        // Close drawer
+        controller(false)(e)
+        
+        // Navigate
+        setTimeout(() => {
+            router.push(href, undefined, { scroll: false }).then(() => {
+                // Wait for page to load, then scroll to center
+                let attempts = 0
+                const maxAttempts = 30
+                
+                const scrollToVerse = () => {
+                    const element = document.getElementById(`verse-${verseNumber}`)
+                    
+                    if (element) {
+                        requestAnimationFrame(() => {
+                            const elementRect = element.getBoundingClientRect()
+                            const absoluteElementTop = elementRect.top + window.pageYOffset
+                            const viewportHeight = window.innerHeight
+                            const elementHeight = elementRect.height
+                            const targetScrollTop = absoluteElementTop - (viewportHeight / 2) + (elementHeight / 2)
+                            
+                            window.scrollTo({
+                                top: Math.max(0, targetScrollTop),
+                                behavior: 'smooth'
+                            })
+                        })
+                    } else if (attempts < maxAttempts) {
+                        attempts++
+                        setTimeout(scrollToVerse, 100)
+                    }
+                }
+                
+                setTimeout(scrollToVerse, 800)
+            })
+        }, 200)
     }
 
     return (
@@ -92,18 +152,16 @@ export default function GoToVerse({ open, controller, chapters }) {
                           }
                         </div>
 
-                        {/* To Do: update link */}
-                        <Link href={"/chapters/" + chapters[chapterNumber - 1].slug + "#verse-" + verseNumber} legacyBehavior>
-                            <Button
-                                className={styles.btn}
-                                variant="contained"
-                                focusRipple={false}
-                                endIcon={<SendIcon />}
-                                disableElevation
-                            >
-                                <a>Go to verse</a>
-                            </Button>
-                        </Link>
+                        <Button
+                            className={styles.btn}
+                            variant="contained"
+                            focusRipple={false}
+                            endIcon={<SendIcon />}
+                            disableElevation
+                            onClick={handleGoToVerse}
+                        >
+                            Go to verse
+                        </Button>
 
                     </div>
 				</div>

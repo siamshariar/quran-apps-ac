@@ -417,6 +417,44 @@
   }
 }
 
+.chapterListItemSkeleton {
+  display: flex;
+  align-items: center;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--bdr14);
+  width: 100%;
+  opacity: 1 !important;
+  
+  @media screen and (min-width: 1024px) {
+    display: block;
+    width: 50%;
+    position: relative;
+    padding: 11px 15px;
+    padding-left: 45px;
+    background: var(--bg11);
+    margin-bottom: 0;
+    border-bottom: 1px dashed var(--bdr14);
+  }
+  
+  @media screen and (max-width: 1023px) {
+    display: flex;
+    align-items: center;
+    padding: 1.25rem 0;
+  }
+}
+
+.chapterListItemNameSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  margin-left: 1rem;
+  
+  @media screen and (min-width: 1024px) {
+    margin-left: 0;
+  }
+}
+
 .chapterListGrid {
   display: flex;
   flex-wrap: wrap;

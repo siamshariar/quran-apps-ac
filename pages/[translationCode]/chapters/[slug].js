@@ -85,6 +85,7 @@ export default function DynamicTranslationChapter({
       console.log('⏭️ Skipping fetch - initial load');
       setIsInitialLoad(false);
       lastFetchKey.current = fetchKey; // Mark this as already fetched
+      setLoading(false); // Ensure loading is false for initial data
       return;
     }
 
@@ -118,25 +119,21 @@ export default function DynamicTranslationChapter({
         
         setAvailableTranslations(newAvailableTranslations);
 
-        // Fetch ONLY the translation data (Arabic is already in verses from initial load)
+        // Fetch the translation data
         const chapterDetails = await getChapterDetails(chapterNo, translationCode);
         
         if (chapterDetails && chapterDetails.verses) {
-          // Keep existing verses if we have them (they contain Arabic)
-          // Only update if this is a new chapter or we don't have verses yet
-          if (!verses || verses.length === 0) {
-            setVerses(chapterDetails.verses);
-          }
+          // Update verses with new translation data
+          setVerses(chapterDetails.verses);
 
-          // Update allTranslations - preserve existing Arabic, just update translation
+          // Update allTranslations with new translation
           const newAllTranslations = {
-            ...allTranslations, // Keep existing data (including Arabic from previous translations)
             [translationCode]: chapterDetails.verses,
           };
 
           setAllTranslations(newAllTranslations);
           
-          console.log(`✅ Updated translation: ${translationCode} (Arabic preserved from initial load)`);
+          console.log(`✅ Updated translation: ${translationCode}`);
         } else {
           console.error(`No data returned for translation ${translationCode}`);
         }
@@ -271,31 +268,42 @@ export async function getStaticProps(context) {
       ? translationData[currentLanguage] 
       : [{ code: translationCode, name: translationCode }];
 
-    // Fetch the primary translation
-    const chapterDetails = await getChapterDetails(chapterNo, translationCode);
-    
-    // Check if chapterDetails is valid
-    if (!chapterDetails || !chapterDetails.verses) {
-      console.error(`Failed to load translation ${translationCode} for chapter ${chapterNo}`);
-      return { notFound: true };
+    // Try to fetch the primary translation with timeout and error handling
+    let chapterDetails = null;
+    try {
+      chapterDetails = await getChapterDetails(chapterNo, translationCode);
+    } catch (error) {
+      console.error(`Failed to load translation ${translationCode} for chapter ${chapterNo}:`, error.message);
+      // Continue with fallback - don't fail the build
     }
     
-    // Prepare allTranslations object
-    const allTranslationsObj = {
-      [translationCode]: chapterDetails.verses,
-    };
+    // If primary translation failed, try to get basic chapter info without translation
+    if (!chapterDetails || !chapterDetails.verses) {
+      console.warn(`Using fallback for ${translationCode}/chapters/${chapter.slug} - translation API failed`);
+      
+      // Create minimal chapter data structure
+      chapterDetails = {
+        chapterNo,
+        verses: [], // Empty verses - will be loaded client-side
+        mp3Url: chapter.mp3Url || '',
+      };
+    }
+    
+    // Prepare allTranslations object - only include what we successfully loaded
+    const allTranslationsObj = {};
+    if (chapterDetails.verses && chapterDetails.verses.length > 0) {
+      allTranslationsObj[translationCode] = chapterDetails.verses;
+    }
 
-    // Skip loading additional translations during build to avoid 500 errors
-    // Additional translations will be loaded on-demand in the client
     console.log(`✅ Built static page for ${translationCode}/chapters/${chapter.slug}`);
 
     return {
       props: {
-        chapterNo: chapterDetails.chapterNo,
+        chapterNo: chapterDetails.chapterNo || chapterNo,
         chapterName: chapter.name,
         chapterSlug: chapter.slug,
-        chapterMp3Url: chapterDetails.mp3Url,
-        verses: chapterDetails.verses,
+        chapterMp3Url: chapterDetails.mp3Url || chapter.mp3Url || '',
+        verses: chapterDetails.verses || [],
         allTranslations: allTranslationsObj,
         chapters: chaptersInfo,
         contentTitle: chapter.name,
@@ -304,7 +312,7 @@ export async function getStaticProps(context) {
         translationCode,
         availableTranslations,
       },
-      revalidate: 60, // Revalidate every 60 seconds
+      revalidate: 3600, // Revalidate every hour (ISR)
     };
   } catch (error) {
     console.error(`Error loading chapter:`, error);
@@ -314,12 +322,12 @@ export async function getStaticProps(context) {
 
 export async function getStaticPaths() {
   try {
-    // ONLY get translation codes for the current locale (from env)
-    const availableTranslations = getAvailableTranslations();
-    const localeTranslationCodes = availableTranslations.map(t => t.code);
+    // For build performance, only generate paths for a few key translations
+    // Additional translations will be generated on-demand via fallback: 'blocking'
+    const keyTranslations = ['vietnamese_hassan', 'vietnamese_rwwad', 'english_saheeh'];
     
-    console.log(`📦 Building static paths for locale: ${config.localizationCode}`);
-    console.log(`📝 Translation codes to build: ${localeTranslationCodes.join(', ')}`);
+    console.log(`📦 Building static paths for key translations only`);
+    console.log(`📝 Key translation codes: ${keyTranslations.join(', ')}`);
     
     const chaptersInfo = await getChaptersInfo();
     
@@ -331,10 +339,11 @@ export async function getStaticPaths() {
       }
     }
     
-    // Generate paths ONLY for translations in the current locale
+    // Generate paths ONLY for key translations to speed up build
     const paths = [];
     
-    localeTranslationCodes.forEach(translationCode => {
+    keyTranslations.forEach(translationCode => {
+      // Use all chapters for complete coverage
       chaptersInfo.forEach(chapter => {
         paths.push({
           params: {
@@ -345,11 +354,11 @@ export async function getStaticPaths() {
       });
     });
 
-    console.log(`✅ Generated ${paths.length} static paths (${localeTranslationCodes.length} translations × ${chaptersInfo.length} chapters)`);
+    console.log(`✅ Generated ${paths.length} static paths for faster builds`);
 
     return {
       paths,
-      fallback: 'blocking', // Generate pages on-demand if not pre-rendered
+      fallback: 'blocking', // Generate other pages on-demand
     };
   } catch (error) {
     console.error("Error in getStaticPaths:", error);

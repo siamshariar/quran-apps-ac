@@ -152,7 +152,7 @@ function BookmarkInner({ chapters }) {
             if (!mountedRef.current) return null
 
             try {
-              // Use bookmark's saved translations array if available
+              // Use bookmark's saved translations array if available, fallback to single translation or targetTranslation
               const bookmarkTranslations = item.translations || (item.translation ? [item.translation] : [targetTranslation]);
               
               // Fetch ALL saved translations for this verse
@@ -162,20 +162,23 @@ function BookmarkInner({ chapters }) {
                 )
               );
               
-              // Use the first translation as primary (for display compatibility)
-              const primaryVerseData = translationData[0];
-
-              if (!primaryVerseData || !mountedRef.current) {
+              // Filter out null results and build translations object
+              const allTranslationsData = {};
+              const availableTranslations = [];
+              
+              bookmarkTranslations.forEach((translationCode, index) => {
+                if (translationData[index] && translationData[index].translation) {
+                  allTranslationsData[translationCode] = translationData[index];
+                  availableTranslations.push(translationCode);
+                }
+              });
+              
+              if (availableTranslations.length === 0 || !mountedRef.current) {
                 return null
               }
               
-              // Create translations object with all fetched translations
-              const allTranslationsData = {};
-              bookmarkTranslations.forEach((translationCode, index) => {
-                if (translationData[index]) {
-                  allTranslationsData[translationCode] = translationData[index];
-                }
-              });
+              // Use the first available translation as primary (for display compatibility)
+              const primaryVerseData = allTranslationsData[availableTranslations[0]];
 
               return {
                 chapter: {
@@ -189,8 +192,8 @@ function BookmarkInner({ chapters }) {
                 translation: primaryVerseData.translation || "",
                 footnote: primaryVerseData.footnote || "",
                 mp3Url: primaryVerseData.mp3Url,
-                savedTranslations: bookmarkTranslations,
-                allTranslations: allTranslationsData, // All translations data
+                savedTranslations: availableTranslations, // Only available translations
+                allTranslations: allTranslationsData, // Only translations with data
               }
             } catch (error) {
               return null
